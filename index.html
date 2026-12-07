@@ -94,14 +94,21 @@
     font-size: 0.68rem;
   }
 
-  #sound {
+  .header-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  #sound,
+  #restart {
     background: transparent;
     color: var(--green);
     border: 1px solid rgba(0, 255, 65, 0.45);
     font: inherit;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     font-size: 0.68rem;
-    padding: 0.45rem 0.6rem;
+    padding: 0.45rem 0.55rem;
     min-height: 2.4rem;
     touch-action: manipulation;
   }
@@ -189,7 +196,10 @@
       <div class="title" id="title">TOWER HEIST</div>
       <div class="status" id="status">CLASSIFIED</div>
     </div>
-    <button id="sound" type="button" aria-pressed="false">SOUND ON</button>
+    <div class="header-actions">
+      <button id="restart" type="button">RESTART</button>
+      <button id="sound" type="button" aria-pressed="false">SOUND ON</button>
+    </div>
   </header>
   <main id="stage">
     <p id="copy"></p>
@@ -555,21 +565,12 @@ document.addEventListener("pointerdown", () => {
   if (!muted) ensureAudio();
 }, { once: true });
 
-let hold = 0;
-const title = document.getElementById("title");
-title.addEventListener("pointerdown", () => {
-  hold = setTimeout(() => {
-    localStorage.removeItem(SAVE);
-    show("1.1");
-  }, 1400);
+document.getElementById("restart").addEventListener("click", () => {
+  localStorage.removeItem(SAVE);
+  show("1.1");
 });
-function clearHold() { clearTimeout(hold); }
-title.addEventListener("pointerup", clearHold);
-title.addEventListener("pointerleave", clearHold);
-title.addEventListener("pointercancel", clearHold);
 
-const saved = localStorage.getItem(SAVE);
-show(saved && screens[saved] ? saved : "1.1", !!(saved && saved !== "1.1"));
+show("1.1");
 
 const canvas = document.getElementById("rain");
 const rcx = canvas.getContext("2d");
