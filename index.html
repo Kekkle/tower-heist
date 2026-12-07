@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Tower Heist</title>
+<style>
+  :root {
+    --green: #00ff41;
+    --dim: #137a2a;
+    --black: #000;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--black);
+    color: var(--green);
+    font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", "Noto Sans Mono", monospace;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #rain {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.55) 100%),
+      repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.18),
+        rgba(0, 0, 0, 0.18) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+  }
+
+  #app {
+    position: relative;
+    z-index: 2;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding:
+      max(1rem, env(safe-area-inset-top))
+      max(1.15rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom))
+      max(1.15rem, env(safe-area-inset-left));
+    max-width: 42rem;
+    margin: 0 auto;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.72) 45%, rgba(0, 0, 0, 0.88) 100%);
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid rgba(0, 255, 65, 0.28);
+  }
+
+  .title {
+    letter-spacing: 0.22em;
+    font-size: 0.78rem;
+  }
+
+  .status {
+    margin-top: 0.3rem;
+    color: var(--dim);
+    letter-spacing: 0.14em;
+    font-size: 0.68rem;
+  }
+
+  #sound {
+    background: transparent;
+    color: var(--green);
+    border: 1px solid rgba(0, 255, 65, 0.45);
+    font: inherit;
+    letter-spacing: 0.12em;
+    font-size: 0.68rem;
+    padding: 0.45rem 0.6rem;
+    min-height: 2.4rem;
+    touch-action: manipulation;
+  }
+
+  #stage {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.4rem 0 1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #copy {
+    margin: 0;
+    font-size: 1.28rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    text-shadow: 0 0 10px rgba(0, 255, 65, 0.45);
+  }
+
+  #copy.invite {
+    font-size: clamp(1.8rem, 8vw, 2.6rem);
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    padding-top: 12vh;
+  }
+
+  .cursor {
+    display: inline-block;
+    width: 0.62em;
+    height: 1.05em;
+    background: var(--green);
+    box-shadow: 0 0 10px rgba(0, 255, 65, 0.8);
+    transform: translateY(0.16em);
+    margin-left: 0.08em;
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  #actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding-top: 0.4rem;
+  }
+
+  #actions[hidden] { display: none; }
+
+  #actions button {
+    appearance: none;
+    font: inherit;
+    letter-spacing: 0.12em;
+    font-size: 0.92rem;
+    text-transform: uppercase;
+    min-height: 3.25rem;
+    padding: 0.85rem 0.9rem;
+    touch-action: manipulation;
+    border: 1px solid var(--green);
+    background: var(--green);
+    color: #001a08;
+  }
+
+  #actions button.alt {
+    background: transparent;
+    color: var(--green);
+  }
+
+  #actions button:active {
+    transform: translateY(1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cursor { animation: none; }
+    #rain { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div id="app">
+  <header>
+    <div>
+      <div class="title" id="title">TOWER HEIST</div>
+      <div class="status" id="status">CLASSIFIED</div>
+    </div>
+    <button id="sound" type="button" aria-pressed="false">SOUND ON</button>
+  </header>
+  <main id="stage">
+    <p id="copy"></p>
+  </main>
+  <div id="actions" hidden></div>
+</div>
+<script>
+const screens = {
+  "1.1": {
+    status: "INCOMING TRANSMISSION",
+    invite: true,
+    text: "INCOMING TRANSMISSION",
+    buttons: [{ label: "Open", to: "2.1" }]
+  },
+  "2.1": {
+    status: "BRIEFING",
+    text: "Agent Walter.\n\nThis message is for you.",
+    buttons: [{ label: "Next", to: "2.2" }]
+  },
+  "2.2": {
+    status: "BRIEFING",
+    text: "Your mission, should you choose to accept it, is to infiltrate the Walter residence, uncover the safe, and retrieve the treasure.",
+    buttons: [
+      { label: "I accept", to: "3.2" },
+      { label: "Reject", to: "2.R", alt: true }
+    ]
+  },
+  "2.R": {
+    status: "MISSION DECLINED",
+    text: "Mission declined.\n\nThe treasure will stay where it is. Unusual choice. It is your birthday.",
+    buttons: [{ label: "On second thought, I accept", to: "3.2" }]
+  },
+  "3.2": {
+    status: "BRIEFING",
+    text: "The residence is guarded by sensors. They detect movement. They detect noise. They have no hobbies.",
+    buttons: [{ label: "Next", to: "3.3" }]
+  },
+  "3.3": {
+    status: "BRIEFING",
+    text: "There are no cameras.\n\nIf you are silent, you should pass undetected. If you are not, you will be shot.\n\nBeing shot is embarrassing. Please avoid it.",
+    buttons: [{ label: "Next", to: "3.4" }]
+  },
+  "3.4": {
+    status: "BRIEFING",
+    text: "This message will self-destruct in five seconds.\n\nIt will not. Phones are expensive.",
+    buttons: [{ label: "Next", to: "4.1" }]
+  },
+  "4.1": {
+    status: "PREP",
+    text: "First, change into your spy clothes. James Bond, if Bond is available. A towel is not a spy costume.",
+    buttons: [{ label: "I am dressed", to: "4.2" }]
+  },
+  "4.2": {
+    status: "PREP",
+    text: "Retrieve your camera (gopro). Attach it to your person.\n\nCommand wants a record of this. Command is nosy. Command also bought you a present, so allow it.",
+    buttons: [{ label: "Camera is live", to: "4.3" }]
+  },
+  "4.3": {
+    status: "PREP",
+    text: "A shield is optional.\n\nThe sensors do not respect shields. They respect silence. Take one if it makes you feel dramatic.",
+    buttons: [{ label: "Next", to: "5.1" }]
+  },
+  "5.1": {
+    status: "GROUND FLOOR",
+    text: "Report to the ground floor.\n\nNot the basement. The basement is locked. The thing you want is in there, and you do not yet have the key. This is called a plan.",
+    buttons: [{ label: "I am on the ground floor", to: "5.2" }]
+  },
+  "5.2": {
+    status: "GROUND FLOOR",
+    text: "You are looking for a code, a key, and a safe. In that order you will get the code first, because the key is rude and will not be early.",
+    buttons: [{ label: "Next", to: "6.1" }]
+  },
+  "6.1": {
+    status: "LIVING QUARTERS",
+    text: "Proceed to the living quarters.\n\nA code was left for you. It is behind the cat.",
+    buttons: [{ label: "Next", to: "6.3" }]
+  },
+  "6.3": {
+    status: "LIVING QUARTERS",
+    text: "The line you find is the code. Read it. Remember it. Do not type it into this phone.\n\nThis phone is a briefing. It is not a computer. It gets confused when asked to be both.",
+    buttons: [
+      { label: "I have the code", to: "7.1" },
+      { label: "I was shot", to: "6.S", alt: true }
+    ]
+  },
+  "6.S": {
+    status: "DETECTED",
+    text: "You have been detected.\n\nReturn to the ground floor. Stand there. Think about volume. When you are ready, the living room will still be full of cats.",
+    buttons: [{ label: "I am back on the ground floor", to: "5.2" }]
+  },
+  "7.1": {
+    status: "CODE RETRIEVED",
+    text: "Code retrieved?\n\nGood. Keep it. Do not eat it. It is paper, and also classified.",
+    buttons: [{ label: "Next", to: "7.2" }]
+  },
+  "7.2": {
+    status: "TOWER",
+    text: "Now climb to the tower floor. The office. Agent Walter's computer.",
+    buttons: [{ label: "Next", to: "7.3" }]
+  },
+  "7.3": {
+    status: "TOWER",
+    text: "The stairs are listening.\n\nNo talking. No heroics. Heroics are loud. Walk like a person who has done nothing interesting, which will be difficult, because you are dressed as a spy.",
+    buttons: [
+      { label: "I reached the office", to: "8.1" },
+      { label: "I was shot", to: "7.S", alt: true }
+    ]
+  },
+  "7.S": {
+    status: "DETECTED",
+    text: "Detected.\n\nGo back down to the living room. The code is still yours. Your quiet reputation is not. Climb again.",
+    buttons: [{ label: "I am in the living room", to: "7.2" }]
+  },
+  "8.1": {
+    status: "LASER",
+    text: "There is a laser between you and the computer.\n\nGo over it, or go under it. Going through it is not a strategy. It is a light that hates you.",
+    buttons: [
+      { label: "I am at the computer", to: "8.2" },
+      { label: "I hit the laser", to: "7.S", alt: true }
+    ]
+  },
+  "8.2": {
+    status: "STANDING BY",
+    text: "You are at the terminal. Type the line.\n\nFrom here, the computer takes over. This phone will do nothing, and it will do nothing very well.\n\nDo not poke it, unless you have the key. Then poke away.",
+    buttons: [{ label: "I have the key", to: "9.1" }]
+  },
+  "9.1": {
+    status: "BASEMENT",
+    text: "You have the basement key.\n\nFind the safe. The treasure is inside.",
+    buttons: [
+      { label: "I found the safe", to: "10.1" },
+      { label: "I need a clue", to: "9.C", alt: true }
+    ]
+  },
+  "9.C": {
+    status: "CLUE",
+    text: "Stop looking for a dial and a dramatic door. Well, actually, look for a dial and a dramatic door. That's the safe.",
+    buttons: [
+      { label: "I found the safe", to: "10.1" },
+      { label: "Still looking", to: "9.C2", alt: true }
+    ]
+  },
+  "9.C2": {
+    status: "CLUE",
+    text: "Keep looking for dials and a dramatic door. You've got this.",
+    buttons: [{ label: "I found the safe", to: "10.1" }]
+  },
+  "10.1": {
+    status: "THE SAFE",
+    text: "Do you have the treasure in your hands?\n\nNot a sock. Not a sense of pride. The treasure.",
+    buttons: [
+      { label: "I have it", to: "10.2" },
+      { label: "Not yet", to: "9.1", alt: true }
+    ]
+  },
+  "10.2": {
+    status: "TREASURE",
+    text: "Congratulations, Agent Walter.\n\nYou have found the treasure.",
+    buttons: [{ label: "Next", to: "10.3" }]
+  },
+  "10.3": {
+    status: "EXTRACTION",
+    text: "Bring it to the dining hall.",
+    buttons: [{ label: "Next", to: "10.4" }]
+  },
+  "10.4": {
+    status: "EXTRACTION",
+    text: "Remember, the cake is not a lie.",
+    buttons: [{ label: "Next", to: "10.5" }]
+  },
+  "10.5": {
+    status: "EXTRACTION",
+    text: "Happy birthday, Agent Walter.\n\nMission complete. You may eat the cake. This is not a test.",
+    buttons: [{ label: "Eat cake", to: "10.6" }]
+  },
+  "10.6": {
+    status: "COMPLETE",
+    text: "TOWER HEIST\nSTATUS: COMPLETE\n\nThe sensors have been told to stand down. They were never told. They cannot read.\n\nEnjoy the cake.",
+    buttons: []
+  }
+};
+
+const SAVE = "tower-heist-screen";
+const MUTE = "tower-heist-muted";
+
+const copyEl = document.getElementById("copy");
+const actionsEl = document.getElementById("actions");
+const statusEl = document.getElementById("status");
+const soundBtn = document.getElementById("sound");
+const stage = document.getElementById("stage");
+
+let muted = localStorage.getItem(MUTE) === "1";
+let audioCtx = null;
+let run = 0;
+let timer = 0;
+let typing = false;
+let fullText = "";
+
+function paintSound() {
+  soundBtn.textContent = muted ? "SOUND OFF" : "SOUND ON";
+  soundBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+}
+paintSound();
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playKey() {
+  if (muted) return;
+  const ctx = audioCtx;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const dur = 0.04;
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 10);
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 800 + Math.random() * 2400;
+  filter.Q.value = 0.7;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.2;
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(t);
+
+  const osc = ctx.createOscillator();
+  const og = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = 120 + Math.random() * 50;
+  og.gain.setValueAtTime(0.05, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+  osc.connect(og);
+  og.connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.04);
+}
+
+function showButtons(screen) {
+  actionsEl.innerHTML = "";
+  if (!screen.buttons.length) {
+    actionsEl.hidden = true;
+    return;
+  }
+  screen.buttons.forEach((btn) => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.textContent = btn.label;
+    if (btn.alt) el.className = "alt";
+    el.addEventListener("click", () => {
+      ensureAudio();
+      show(btn.to);
+    });
+    actionsEl.appendChild(el);
+  });
+  actionsEl.hidden = false;
+}
+
+function finishTyping(screen) {
+  clearTimeout(timer);
+  typing = false;
+  copyEl.textContent = fullText;
+  copyEl.appendChild(cursor());
+  showButtons(screen);
+}
+
+function cursor() {
+  const el = document.createElement("span");
+  el.className = "cursor";
+  el.setAttribute("aria-hidden", "true");
+  return el;
+}
+
+function show(id, instant) {
+  const screen = screens[id];
+  if (!screen) return;
+  run += 1;
+  const mine = run;
+  clearTimeout(timer);
+  localStorage.setItem(SAVE, id);
+  statusEl.textContent = screen.status;
+  copyEl.classList.toggle("invite", !!screen.invite);
+  actionsEl.hidden = true;
+  actionsEl.innerHTML = "";
+  fullText = screen.text;
+  stage.scrollTop = 0;
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (instant || reduced) {
+    typing = false;
+    copyEl.textContent = fullText;
+    copyEl.appendChild(cursor());
+    showButtons(screen);
+    return;
+  }
+
+  typing = true;
+  copyEl.textContent = "";
+  copyEl.appendChild(cursor());
+  let i = 0;
+
+  const step = () => {
+    if (mine !== run) return;
+    if (i >= fullText.length) {
+      typing = false;
+      showButtons(screen);
+      return;
+    }
+    const ch = fullText[i++];
+    copyEl.insertBefore(document.createTextNode(ch), copyEl.lastChild);
+    if (ch !== " " && ch !== "\n") playKey();
+    let delay = 36;
+    if (ch === "\n") delay = 380;
+    else if (".?!".includes(ch)) delay = 220;
+    else if (",;:".includes(ch)) delay = 120;
+    timer = setTimeout(step, delay);
+  };
+  step();
+}
+
+stage.addEventListener("click", () => {
+  if (!typing) return;
+  const id = localStorage.getItem(SAVE);
+  finishTyping(screens[id]);
+});
+
+let touchX = null;
+stage.addEventListener("touchstart", (e) => {
+  touchX = e.changedTouches[0].clientX;
+}, { passive: true });
+stage.addEventListener("touchend", (e) => {
+  if (touchX == null || typing) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (dx > -50) return;
+  const primary = actionsEl.querySelector("button:not(.alt)") || actionsEl.querySelector("button");
+  if (primary && actionsEl.children.length === 1) primary.click();
+}, { passive: true });
+
+soundBtn.addEventListener("click", () => {
+  muted = !muted;
+  localStorage.setItem(MUTE, muted ? "1" : "0");
+  paintSound();
+  if (!muted) {
+    ensureAudio();
+    playKey();
+  }
+});
+
+document.addEventListener("pointerdown", () => {
+  if (!muted) ensureAudio();
+}, { once: true });
+
+let hold = 0;
+const title = document.getElementById("title");
+title.addEventListener("pointerdown", () => {
+  hold = setTimeout(() => {
+    localStorage.removeItem(SAVE);
+    show("1.1");
+  }, 1400);
+});
+function clearHold() { clearTimeout(hold); }
+title.addEventListener("pointerup", clearHold);
+title.addEventListener("pointerleave", clearHold);
+title.addEventListener("pointercancel", clearHold);
+
+const saved = localStorage.getItem(SAVE);
+show(saved && screens[saved] ? saved : "1.1", !!(saved && saved !== "1.1"));
+
+const canvas = document.getElementById("rain");
+const rcx = canvas.getContext("2d");
+const glyphs = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789";
+let columns = [];
+let fontSize = 16;
+
+function sizeRain() {
+  fontSize = 16;
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  rcx.fillStyle = "#000";
+  rcx.fillRect(0, 0, canvas.width, canvas.height);
+  const count = Math.ceil(canvas.width / fontSize);
+  columns = Array.from({ length: count }, () => Math.random() * canvas.height / fontSize);
+}
+sizeRain();
+window.addEventListener("resize", sizeRain);
+
+let raf = 0;
+let lastRain = 0;
+function drawRain(now) {
+  raf = requestAnimationFrame(drawRain);
+  if (now - lastRain < 55) return;
+  lastRain = now;
+  rcx.fillStyle = "rgba(0, 0, 0, 0.22)";
+  rcx.fillRect(0, 0, canvas.width, canvas.height);
+  rcx.font = fontSize + "px monospace";
+  columns.forEach((y, i) => {
+    const x = i * fontSize;
+    rcx.fillStyle = "rgba(0, 255, 65, 0.55)";
+    rcx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], x, y * fontSize);
+    rcx.fillStyle = "#c8ffc8";
+    rcx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], x, (y + 1) * fontSize);
+    columns[i] = y * fontSize > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
+  });
+}
+if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  drawRain();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  } else if (!raf && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    drawRain();
+  }
+});
+</script>
+</body>
+</html>
