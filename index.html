@@ -239,7 +239,12 @@ const screens = {
   },
   "3.3": {
     status: "BRIEFING",
-    text: "There are no cameras.\n\nIf you are silent, you should pass undetected. If you are not, you will be shot.\n\nBeing shot is embarrassing. Please avoid it.",
+    text: "If you are silent, you should pass undetected. If you are not, you will be shot.\n\nBeing shot is embarrassing. Please avoid it.",
+    buttons: [{ label: "Next", to: "3.35" }]
+  },
+  "3.35": {
+    status: "BRIEFING",
+    text: "But beware. The sensors turn the cameras on at random hours.\n\nWhen you hear the alarm, you have 5 seconds to hide. The cameras stay open for 10 seconds. After that, they turn off.",
     buttons: [{ label: "Next", to: "3.4" }]
   },
   "3.4": {

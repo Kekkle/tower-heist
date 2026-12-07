@@ -78,11 +78,16 @@ The residence is guarded by sensors. They detect movement. They detect noise. Th
 **[ NEXT ]** → 3.3
 
 ### 3.3
-There are no cameras.
-
 If you are silent, you should pass undetected. If you are not, you will be shot.
 
 Being shot is embarrassing. Please avoid it.
+
+**[ NEXT ]** → 3.35
+
+### 3.35
+But beware. The sensors turn the cameras on at random hours.
+
+When you hear the alarm, you have 5 seconds to hide. The cameras stay open for 10 seconds. After that, they turn off.
 
 **[ NEXT ]** → 3.4
 
